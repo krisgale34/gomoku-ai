@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>LoopedWSP 五子棋 · 零训练手写循环 Transformer</title>
+  <meta name="description" content="100% 纯前端独立运行的 LoopedWSP 五子棋循环 Transformer 对弈与残差流透视台，支持中英双语、浅色/深色主题与移动端防误触瞄准。" />
+  <link rel="stylesheet" href="./web/index.css" />
+</head>
+<body>
+  <div class="app-container">
+    <!-- Top Header -->
+    <header class="site-header">
+      <div class="brand-group">
+        <div class="brand-title-row">
+          <span class="brand-seal" aria-hidden="true">五</span>
+          <h1 id="i18n-title">LoopedWSP 五子棋</h1>
+          <span class="standalone-tag" id="i18n-standalone">纯前端独立运行 · 零后端</span>
+        </div>
+        <p class="brand-subtitle" id="i18n-subtitle">
+          零梯度训练 · 18,749 个解析权重在浏览器内循环执行 3-Ply 虚拟棋盘博弈树搜索
+        </p>
+      </div>
+
+      <div class="header-actions">
+        <div class="seg-group" role="group" aria-label="Language Switcher">
+          <button type="button" class="seg-btn active" data-lang-btn="zh" id="lang-zh">中文</button>
+          <button type="button" class="seg-btn" data-lang-btn="en" id="lang-en">EN</button>
+        </div>
+        <button type="button" class="icon-btn" id="btn-theme" aria-label="Toggle Theme">☾ 深色</button>
+      </div>
+    </header>
+
+    <!-- Main Studio Layout -->
+    <main class="studio-grid">
+      <!-- Left: Goban Board Card -->
+      <section class="card" aria-label="Gomoku Board">
+        <!-- Player Match Scoreboard -->
+        <div class="match-strip">
+          <div class="player-pill active-turn" id="card-black">
+            <span class="stone-avatar black" aria-hidden="true"></span>
+            <div class="player-meta">
+              <div class="player-name" id="p-black-name">你 · 黑棋 (X)</div>
+              <div class="player-sub" id="p-black-sub">先手执黑</div>
+            </div>
+          </div>
+
+          <div class="match-center-status">
+            <span class="status-pill" id="center-status-pill">轮到你落子</span>
+            <span class="move-counter" id="move-counter">第 0 手</span>
+          </div>
+
+          <div class="player-pill right" id="card-white">
+            <div class="player-meta">
+              <div class="player-name" id="p-white-name">LoopedWSP · 白棋 (O)</div>
+              <div class="player-sub" id="p-white-sub">9层无归一化循环块</div>
+            </div>
+            <span class="stone-avatar white" aria-hidden="true"></span>
+          </div>
+        </div>
+
+        <!-- Kaya Wood Goban Canvas -->
+        <div class="board-stage">
+          <canvas id="gomoku-board" width="600" height="600"></canvas>
+
+          <!-- Mobile Touch 2-Tap Confirmation Bar -->
+          <div class="touch-confirm-bar" id="touch-confirm-bar">
+            <span class="touch-confirm-label" id="touch-confirm-text">已瞄准 <code>H8</code></span>
+            <button type="button" class="btn btn-jade btn-compact" id="btn-touch-confirm">✓ 落子 H8</button>
+          </div>
+        </div>
+
+        <!-- Action Toolbar -->
+        <div class="action-toolbar">
+          <div class="btn-row">
+            <button type="button" class="btn btn-jade" id="btn-new">新对局</button>
+            <button type="button" class="btn" id="btn-undo">悔棋</button>
+            <button type="button" class="btn" id="btn-ai-move">AI 落子</button>
+          </div>
+
+          <div class="seg-group" role="group" aria-label="Heatmap Layer">
+            <button type="button" class="seg-btn active" data-heat="final" id="heat-final">博弈估值</button>
+            <button type="button" class="seg-btn" data-heat="base" id="heat-base">静态棋型</button>
+            <button type="button" class="seg-btn" data-heat="virtual" id="heat-virtual">虚拟急迫</button>
+            <button type="button" class="seg-btn" data-heat="off" id="heat-off">纯净棋盘</button>
+          </div>
+        </div>
+
+        <!-- Visual Legend -->
+        <div class="board-legend">
+          <span class="legend-chip"><span class="dot-ind" style="background:#127858;"></span> <span id="leg-best">当前最优落点</span></span>
+          <span class="legend-chip"><span class="dot-ind" style="background:#c47012;"></span> <span id="leg-cand">候选博弈分</span></span>
+          <span class="legend-chip"><span class="dot-ind" style="background:#c43024;"></span> <span id="leg-refuted">3-Ply 证伪败着</span></span>
+          <span class="legend-chip"><span class="dot-ind" style="border:2px dashed #146c52;background:transparent;"></span> <span id="leg-virtual">①→② 内部虚拟推演</span></span>
+        </div>
+      </section>
+
+      <!-- Right: Neural Residual Inspector & Settings -->
+      <aside class="side-column">
+        <!-- Mobile Compact Tab Switcher -->
+        <div class="mobile-tabs">
+          <div class="seg-group" role="tablist">
+            <button type="button" class="seg-btn active" id="tab-btn-inspector">循环层透视</button>
+            <button type="button" class="seg-btn" id="tab-btn-settings">模式与设置</button>
+          </div>
+        </div>
+
+        <!-- Panel 1: Residual Stream Loop Inspector -->
+        <section class="card side-panel" id="panel-inspector" data-mobile-hidden="false">
+          <div class="section-head">
+            <h2 id="i18n-inspector-title">循环残差流透视仪</h2>
+            <button type="button" class="btn btn-compact" id="btn-play-loops">▶ 回放推演</button>
+          </div>
+
+          <div class="settings-grid" style="margin-top:0;">
+            <div class="setting-tile">
+              <div class="setting-label">
+                <span id="i18n-loops-label">推理循环深度 R</span>
+                <strong id="loops-val">13</strong>
+              </div>
+              <input id="loops-slider" type="range" min="1" max="17" step="2" value="13" />
+            </div>
+
+            <div class="setting-tile">
+              <div class="setting-label">
+                <span id="i18n-scrub-label">透视第 r 轮状态</span>
+                <strong id="scrub-val">L13 / 13</strong>
+              </div>
+              <input id="scrub-slider" type="range" min="1" max="13" step="1" value="13" />
+            </div>
+          </div>
+
+          <!-- Clickable Loop Timeline Nodes -->
+          <div class="loop-timeline" id="loop-timeline" aria-label="Loop Timeline"></div>
+
+          <!-- Causal Loop Narrative -->
+          <div class="narrative-box">
+            <div class="narrative-top">
+              <span class="phase-tag" id="loop-phase-tag">等待推理</span>
+              <span class="decoded-token"><span id="i18n-decoded">解码输出</span>: <strong id="loop-emit-val">--</strong></span>
+            </div>
+            <p class="narrative-text" id="loop-narrative"></p>
+          </div>
+
+          <!-- Top-6 Candidate Register Bars -->
+          <div style="margin-top:14px;">
+            <div class="section-head" style="margin-bottom:6px;">
+              <h2 id="i18n-cand-title" style="font-size:0.86rem;">候选寄存器 Top-6</h2>
+              <span style="font-family:var(--font-mono);font-size:0.72rem;color:var(--text-muted);">S_BASE → FINAL_SCORE</span>
+            </div>
+            <div class="cand-list" id="cand-list"></div>
+          </div>
+        </section>
+
+        <!-- Panel 2: Scenarios & Match Settings -->
+        <section class="card side-panel" id="panel-settings" data-mobile-hidden="true">
+          <div class="section-head">
+            <h2 id="i18n-presets-title">棋局模式与战术演示</h2>
+          </div>
+
+          <div class="preset-list">
+            <button type="button" class="preset-btn active" data-preset="empty" id="preset-empty">
+              <div>
+                <span class="preset-title" id="p-empty-title">标准 15×15 自由对弈</span>
+                <span class="preset-desc" id="p-empty-desc">空盘开局，与 13 轮循环 Transformer 实时对弈</span>
+              </div>
+            </button>
+
+            <button type="button" class="preset-btn" data-preset="trap3ply" id="preset-trap">
+              <div>
+                <span class="preset-title" id="p-trap-title">3-Ply 反杀识破演示 (Loop 1 → Loop 3)</span>
+                <span class="preset-desc" id="p-trap-desc">拖动轮次滑块：看模型如何推翻 L1 贪心双三 (H8) 并改防白棋四三杀招 (D12)</span>
+              </div>
+            </button>
+
+            <button type="button" class="preset-btn" data-preset="fourthree" id="preset-43">
+              <div>
+                <span class="preset-title" id="p-43-title">冲四活三必胜算杀局</span>
+                <span class="preset-desc" id="p-43-desc">演示多轴复合杀招识别与 3-Ply 必胜验证 (H8)</span>
+              </div>
+            </button>
+          </div>
+
+          <div class="settings-grid">
+            <div class="setting-tile">
+              <div class="setting-label">
+                <span id="i18n-side-label">玩家执子</span>
+              </div>
+              <div class="seg-group" style="width:100%;display:grid;grid-template-columns:1fr 1fr;">
+                <button type="button" class="seg-btn active" data-side="X" id="side-x">执黑先手</button>
+                <button type="button" class="seg-btn" data-side="O" id="side-o">执白后手</button>
+              </div>
+            </div>
+
+            <div class="setting-tile" style="display:flex;flex-direction:column;justify-content:space-between;gap:8px;">
+              <div style="display:flex;align-items:center;justify-content:space-between;">
+                <span style="font-size:0.76rem;color:var(--text-secondary);" id="i18n-movenum-label">手数编号</span>
+                <button type="button" class="btn btn-compact" id="btn-movenum">关闭</button>
+              </div>
+              <div style="display:flex;align-items:center;justify-content:space-between;">
+                <span style="font-size:0.76rem;color:var(--text-secondary);" id="i18n-touch-label">触屏防误触确认</span>
+                <button type="button" class="btn btn-compact" id="btn-touch-mode">开启</button>
+              </div>
+            </div>
+          </div>
+        </section>
+      </aside>
+    </main>
+
+    <!-- Architecture & Telemetry Footer -->
+    <footer class="spec-footer">
+      <span class="spec-pill"><strong>d_model</strong> 191 · <span id="i18n-spec-arch">单块 9 层 · 无归一化</span></span>
+      <span class="spec-pill"><span id="i18n-spec-weights">非零解析权重</span>: <strong id="stat-nnz">18,749</strong></span>
+      <span class="spec-pill"><span id="i18n-spec-latency">单步推理耗时</span>: <strong id="stat-latency">--</strong></span>
+    </footer>
+  </div>
+
+  <script src="./web/gomoku_wsp_engine.js"></script>
+  <script src="./web/app.js"></script>
+</body>
+</html>
